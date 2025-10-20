@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+---
+version: 1
+metadata:
+  name: Override - Default
+  labels:
+    blueprints.goauthentik.io/description: "Override default stages/prompt for personal uses"
+context:
+  password_field: password
+  check_have_i_been_pwned: false
+  hibp_allowed_count: 1
+  check_zxcvbn: true
+  zxcvbn_score_threshold: 2
+  check_static_rules: true
+  amount_digits: 1
+  amount_uppercase: 1
+  amount_lowercase: 1
+  amount_symbols: 1
+  length_min: 12
+  symbol_charset: >-
+    !\"#$%&'()*+,-./:;<=>?@[]^_`{|}~
+  STATE: present
+entries:
+  meta:
+    - model: authentik_blueprints.metaapplyblueprint
+      attrs:
+        identifiers:
+          name: Flow - Authentication (foo.cloud)
+        required: false
+  passwordStages:
+    - model: authentik_stages_password.passwordstage
+      identifiers:
+        name: default-authentication-password
+      state: !Context STATE
+      attrs:
+        failed_attempts_before_cancel: 3
+        allow_show_password: true
+  passwordPolicies:
+    - model: authentik_policies_password.passwordpolicy
+      identifiers:
+        name: default-password-change-password-policy
+      state: !Context STATE
+      attrs:
+        password_field: !Context password_field
+        amount_digits: !Context amount_digits
+        amount_uppercase: !Context amount_uppercase
+        amount_lowercase: !Context amount_lowercase
+        amount_symbols: !Context amount_symbols
+        length_min: !Context length_min
+        symbol_charset: !Context symbol_charset
+        error_message:
+          !Format [
+            "Passwords must consist of minimum %s characters, at least %s uppercase, %s lowercase , %s digit and %s special character",
+            !Context length_min,
+            !Context amount_uppercase,
+            !Context amount_lowercase,
+            !Context amount_digits,
+            !Context amount_symbols,
+          ]
+        check_static_rules: !Context check_static_rules
+        check_have_i_been_pwned: !Context check_have_i_been_pwned
+        check_zxcvbn: !Context check_zxcvbn
+        hibp_allowed_count: !Context hibp_allowed_count
+        zxcvbn_score_threshold: !Context zxcvbn_score_threshold
+  identificationStages:
+    - model: authentik_stages_identification.identificationstage
+      identifiers:
+        name: default-authentication-identification
+      id: default-authentication-identification
+      state: !Context STATE
+      attrs:
+        user_fields:
+          - email
+          - username
+        passwordless_flow:
+          !Find [authentik_flows.flow, [slug, default-passwordless-webauthn]]

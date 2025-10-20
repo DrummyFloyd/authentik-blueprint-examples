@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+---
+version: 1
+metadata:
+  name: Groups - Common
+  labels:
+    blueprints.goauthentik.io/description: "Groups - common groups used accros multiple apps"
+context:
+  STATE: present
+entries:
+  internal:
+    - identifiers:
+        name: internal_admin
+      model: authentik_core.group
+      state: !Context STATE
+      id: internal-admin
+      attrs:
+        is_superuser: false
+    - identifiers:
+        name: internal_user
+      model: authentik_core.group
+      state: !Context STATE
+      id: internal-admin
+      attrs:
+        is_superuser: false
+  media:
+    - identifiers:
+        name: media_admin
+      model: authentik_core.group
+      state: !Context STATE
+      id: media_admin
+      attrs:
+        is_superuser: false
+    - identifiers:
+        name: media_viewer
+      model: authentik_core.group
+      state: !Context STATE
+      id: media_viewer
+      attrs:
+        is_superuser: false

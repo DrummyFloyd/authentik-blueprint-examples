@@ -1,0 +1,73 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+version: 1
+metadata:
+  name: Flow - LDAP Authentication - (foo.cloud)
+  labels:
+    blueprints.goauthentik.io/description: |
+      "ldap Authentication flows"
+context:
+  AUTH_SLUG: foo-ldap-default-authentication
+  # AUTH_BACKGROUND: { { .authenticationCustom.background } }
+  AUTH_LAYOUT: stacked
+  AUTH_TITLE: Welcome to fooCloud (ldap)
+  DENIED_ACTION: message_continue
+  STATE: present
+entries:
+  - model: authentik_flows.flow
+    id: flow
+    identifiers:
+      slug: !Context AUTH_SLUG
+    state: !Context STATE
+    attrs:
+      # background: !Context AUTH_BACKGROUND
+      authentication: none
+      compatibility_mode: true
+      denied_action: !Context DENIED_ACTION
+      designation: authentication
+      layout: !Context AUTH_LAYOUT
+      name: !Context AUTH_TITLE
+      policy_engine_mode: any
+      title: !Context AUTH_TITLE
+  - model: authentik_stages_password.passwordstage
+    id: default-authentication-password
+    identifiers:
+      name: default-authentication-password
+  - model: authentik_stages_identification.identificationstage
+    identifiers:
+      name: ldap-authentication-identification
+    id: default-authentication-identification
+    attrs:
+      user_fields:
+        - email
+        - username
+      pretend_user_exists: true
+      case_insensitive_matching: true
+  - model: authentik_stages_user_login.userloginstage
+    identifiers:
+      name: default-authentication-login
+    id: default-authentication-login
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      order: 10
+      stage: !KeyOf default-authentication-identification
+      target: !KeyOf flow
+  - model: authentik_flows.flowstagebinding
+    id: default-authentication-flow-password-binding
+    identifiers:
+      order: 20
+      stage: !KeyOf default-authentication-password
+      target: !KeyOf flow
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      order: 100
+      stage: !KeyOf default-authentication-login
+      target: !KeyOf flow
+  - model: authentik_policies_expression.expressionpolicy
+    id: default-authentication-flow-password-optional
+    identifiers:
+      name: default-authentication-flow-password-stage
+  - model: authentik_policies.policybinding
+    identifiers:
+      order: 10
+      target: !KeyOf default-authentication-flow-password-binding
+      policy: !KeyOf default-authentication-flow-password-optional

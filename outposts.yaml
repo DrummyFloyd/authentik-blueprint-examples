@@ -1,0 +1,151 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+# yamllint disable
+---
+version: 1
+metadata:
+  name: Outposts - Kubernetes integrations
+  labels:
+    blueprints.goauthentik.io/description: "Outposts used with Kubebernetes integrations (svc/ing/pod/sec)"
+context:
+  LIST_PROVIDER:
+    - k8s/home/observability/prometheus-stack/alertmanager
+    - k8s/home/observability/prometheus-stack/prometheus
+    - k8s/home/storage/longhorn
+  STATE: present
+entries:
+  meta:
+    - model: authentik_blueprints.metaapplyblueprint
+      attrs:
+        identifiers:
+          name: Apps - Longhorn
+        required: true
+    - model: authentik_blueprints.metaapplyblueprint
+      attrs:
+        identifiers:
+          name: Apps - Prometheus
+        required: true
+    - model: authentik_blueprints.metaapplyblueprint
+      attrs:
+        identifiers:
+          name: Apps - AlertManager
+        required: true
+    - model: authentik_blueprints.metaapplyblueprint
+      attrs:
+        identifiers:
+          name: Apps - Joal
+        required: true
+    - model: authentik_blueprints.metaapplyblueprint
+      attrs:
+        identifiers:
+          name: Apps - Prowlarr
+        required: true
+    - model: authentik_blueprints.metaapplyblueprint
+      attrs:
+        identifiers:
+          name: Apps - Radarr
+        required: true
+    - model: authentik_blueprints.metaapplyblueprint
+      attrs:
+        identifiers:
+          name: Apps - Jellyfin
+        required: true
+    - model: authentik_blueprints.metaapplyblueprint
+      attrs:
+        identifiers:
+          name: Apps - Sonarr
+        required: true
+    - model: authentik_blueprints.metaapplyblueprint
+      attrs:
+        identifiers:
+          name: Apps - Qbittorrent
+        required: true
+  proxies:
+    - model: authentik_outposts.outpost
+      identifiers:
+        name: proxy-internal-domain
+      state: !Context STATE
+      attrs:
+        type: proxy
+        service_connection:
+          !Find [
+            authentik_outposts.outpostserviceconnection,
+            [name, "Local Kubernetes Cluster"],
+          ]
+        providers:
+          - !Find [
+              authentik_core.provider,
+              [name, "k8s/home/observability/prometheus-stack/alertmanager"],
+            ]
+          - !Find [
+              authentik_core.provider,
+              [name, "k8s/home/observability/prometheus-stack/prometheus"],
+            ]
+          - !Find [authentik_core.provider, [name, "k8s/home/storage/longhorn"]]
+          - !Find [authentik_core.provider, [name, "k8s/home/apps/media/joal"]]
+          - !Find [
+              authentik_core.provider,
+              [name, "k8s/home/apps/media/prowlarr"],
+            ]
+          - !Find [
+              authentik_core.provider,
+              [name, "k8s/home/apps/media/radarr"],
+            ]
+          - !Find [
+              authentik_core.provider,
+              [name, "k8s/home/apps/media/sonarr"],
+            ]
+          - !Find [
+              authentik_core.provider,
+              [name, "k8s/home/apps/media/qbittorrent"],
+            ]
+        # providers: !Enumerate [
+        #     !Context LIST_PROVIDER
+        #     SEQ,
+        #     !Find [authentik_core.provider, [name, !Value 0]],
+        #   ]
+        config:
+          log_level: info
+          authentik_host: http://authentik-server.authentik.svc.cluster.local # need for internal comm
+          authentik_host_browser: https://auth.foo.cloud
+          object_naming_template: ak-outpost-%(name)s
+          refresh_interval: minutes=5
+          kubernetes_service_type: ClusterIP
+          kubernetes_ingress_class_name: internal
+          kubernetes_ingress_annotations:
+            cert-manager.io/cluster-issuer: ovh-le-prod
+            nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+          kubernetes_json_patches:
+            deployment:
+              - op: add
+                path: "/metadata/annotations/reloader.stakater.com~1auto"
+                value: "true"
+  ldap:
+    - model: authentik_outposts.outpost
+      identifiers:
+        # WARNING: change with caution, service are bind to this name
+        name: ldap-foo-cloud
+      state: !Context STATE
+      attrs:
+        type: ldap
+        service_connection:
+          !Find [
+            authentik_outposts.outpostserviceconnection,
+            [name, "Local Kubernetes Cluster"],
+          ]
+        providers:
+          - !Find [
+              authentik_core.provider,
+              [name, "k8s/home/apps/media/jellyfin-ldap"],
+            ]
+        config:
+          log_level: info
+          authentik_host: http://authentik-server.authentik.svc.cluster.local # need for internal comm
+          authentik_host_browser: https://auth.foo.cloud
+          object_naming_template: ak-outpost-%(name)s
+          refresh_interval: minutes=5
+          kubernetes_service_type: ClusterIP
+          kubernetes_json_patches:
+            deployment:
+              - op: add
+                path: "/metadata/annotations/reloader.stakater.com~1auto"
+                value: "true"

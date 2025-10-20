@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+---
+version: 1
+metadata:
+  name: Brands
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Flow - Authentication (foo.cloud)
+      required: false
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Invalidation flow
+      required: false
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - User settings flow
+      required: false
+  - model: authentik_brands.brand
+    identifiers:
+      domain: foo.cloud
+    state: present
+    attrs:
+      default: true
+      branding_title: foo Cloud
+      # TODO: set custom flow for brand
+      flow_authentication:
+        !Find [authentik_flows.flow, [slug, foo-default-authentication]]
+      flow_invalidation:
+        !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+      flow_user_settings:
+        !Find [authentik_flows.flow, [slug, default-user-settings-flow]]
+      flow_recovery: !Find [authentik_flows.flow, [slug, "recovery-foo-cloud"]]
+      # branding_logo: https://lama-corp.space/llama.png
+      # branding_favicon: https://lama-corp.space/llama.png
+      attributes:
+        settings:
+          layout:
+            type: 2-column

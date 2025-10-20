@@ -1,0 +1,116 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+---
+version: 1
+metadata:
+  name: Apps - Grafana
+  labels:
+    blueprints.goauthentik.io/description: "Apps - definition oidc/provider for Grafana"
+context:
+  STATE: present
+entries:
+  - id: provider
+    model: authentik_providers_oauth2.oauth2provider
+    identifiers:
+      name: k8s/home/observability/grafana
+    state: !Context STATE
+    attrs:
+      authorization_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, "default-provider-authorization-implicit-consent"],
+        ]
+      signing_key:
+        !Find [
+          authentik_crypto.certificatekeypair,
+          [name, "authentik Self-signed Certificate"],
+        ]
+      invalidation_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, "default-provider-invalidation-flow"],
+        ]
+
+      client_type: public
+      redirect_uris:
+        - url: https://monitoring.foo.cloud/login/generic_oauth
+          matching_mode: strict
+
+      access_code_validity: minutes=1
+      access_token_validity: hours=1
+      refresh_token_validity: days=30
+
+      sub_mode: hashed_user_id
+      property_mappings:
+        - !Find [
+            authentik_core.propertymapping,
+            [name, "authentik default OAuth Mapping: OpenID 'openid'"],
+          ]
+        - !Find [
+            authentik_core.propertymapping,
+            [name, "authentik default OAuth Mapping: OpenID 'profile'"],
+          ]
+        - !Find [
+            authentik_core.propertymapping,
+            [name, "authentik default OAuth Mapping: OpenID 'email'"],
+          ]
+
+  - id: application
+    model: authentik_core.application
+    identifiers:
+      slug: grafana
+    state: !Context STATE
+    attrs:
+      name: Grafana
+      group: Monitoring
+      meta_description: Grafana instance (dashboard/logs/metrics)
+      open_in_new_tab: true
+      icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp/grafana.webp
+      provider: !KeyOf provider
+      policy_engine_mode: any
+
+  - identifiers:
+      name: grafana_admin
+    model: authentik_core.group
+    id: admin
+    state: !Context STATE
+    attrs:
+      is_superuser: false
+
+  - identifiers:
+      name: grafana_editor
+    model: authentik_core.group
+    id: editor
+    state: !Context STATE
+    attrs:
+      is_superuser: false
+
+  - identifiers:
+      name: grafana_viewer
+    model: authentik_core.group
+    id: viewer
+    state: !Context STATE
+    attrs:
+      is_superuser: false
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf application
+      group: !KeyOf admin
+    state: !Context STATE
+    attrs:
+      order: 1
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf application
+      group: !KeyOf editor
+    state: !Context STATE
+    attrs:
+      order: 2
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf application
+      group: !KeyOf viewer
+    state: !Context STATE
+    attrs:
+      order: 3

@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+---
+version: 1
+metadata:
+  name: Apps - Joal
+context:
+  STATE: present
+entries:
+  - id: provider
+    model: authentik_providers_proxy.proxyprovider
+    identifiers:
+      name: k8s/home/apps/media/joal
+    state: !Context STATE
+    attrs:
+      authorization_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, "default-provider-authorization-implicit-consent"],
+        ]
+      invalidation_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, "default-provider-invalidation-flow"],
+        ]
+
+      mode: proxy
+      internal_host: http://joal.media.svc.cluster.local
+      external_host: https://joal.internal.foo.cloud
+
+      access_token_validity: hours=24
+
+      # unauthenticated_paths: |
+      # /health/
+
+  - id: application
+    model: authentik_core.application
+    identifiers:
+      slug: joal
+    state: !Context STATE
+    attrs:
+      name: Joal
+      group: MediaTooling
+      meta_description: RatioMaster like but containerized and for linux
+      meta_launch_url: https://joal.internal.foo.cloud/joal/ui
+      icon: https://raw.githubusercontent.com/anthonyraymond/joal/refs/heads/master/src/main/resources/public/favicon.ico
+      provider: !KeyOf provider
+      policy_engine_mode: any
+      open_in_new_tab: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf application
+      group: !Find [authentik_core.group, [name, "internal_admin"]]
+    state: !Context STATE
+    attrs:
+      order: 1

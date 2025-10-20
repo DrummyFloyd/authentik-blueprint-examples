@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+---
+version: 1
+metadata:
+  name: Apps - Radarr
+context:
+  STATE: present
+entries:
+  - id: provider
+    model: authentik_providers_proxy.proxyprovider
+    identifiers:
+      name: k8s/home/apps/media/radarr
+    state: !Context STATE
+    attrs:
+      authorization_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, "default-provider-authorization-implicit-consent"],
+        ]
+      invalidation_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, "default-provider-invalidation-flow"],
+        ]
+
+      mode: proxy
+      internal_host: http://radarr.media.svc.cluster.local
+      external_host: https://radarr.internal.foo.cloud
+
+      access_token_validity: hours=24
+
+      unauthenticated_paths: |
+        ^/api/.*
+
+  - id: application
+    model: authentik_core.application
+    identifiers:
+      slug: radarr
+    state: !Context STATE
+    attrs:
+      name: Radarr
+      group: MediaTooling
+      meta_description: |
+        Radarr is a movie collection manager for Usenet and BitTorrent users
+      icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp/radarr.webp
+      provider: !KeyOf provider
+      policy_engine_mode: any
+      open_in_new_tab: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf application
+      group: !Find [authentik_core.group, [name, "internal_admin"]]
+    state: !Context STATE
+    attrs:
+      order: 1

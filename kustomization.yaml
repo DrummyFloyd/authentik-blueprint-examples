@@ -1,0 +1,40 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+  - name: default-override
+    files:
+      - ./override.yaml
+  - name: ak-apps
+    files:
+      - ./apps/alertmanager.yaml
+      - ./apps/argocd.yaml
+      - ./apps/grafana.yaml
+      - ./apps/longhorn.yaml
+      - ./apps/media/jellyfin.yaml
+      - ./apps/media/jelyseerr.yaml
+      - ./apps/media/joal.yaml
+      - ./apps/media/prowlarr.yaml
+      - ./apps/media/qbittorrent.yaml
+      - ./apps/media/radarr.yaml
+      - ./apps/media/sonarr.yaml
+      - ./apps/nextcloud.yaml
+      - ./apps/paperless-ngx.yaml
+      - ./apps/prometheus.yaml
+      - ./apps/romm.yaml
+      - ./apps/sparkyfitness.yaml
+  - name: ak-blueprints
+    files:
+      - ./brands.yaml
+      - ./common_groups.yaml
+      - ./flows/authentication.yaml
+      - ./flows/authentifcation-ldap.yaml
+      - ./flows/default-passwordless.yaml
+      - ./flows/recovery.yaml
+      - ./notifications.yaml
+      - ./outposts.yaml
+      - ./users.yaml

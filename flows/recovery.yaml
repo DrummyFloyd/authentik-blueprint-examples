@@ -1,0 +1,130 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+---
+version: 1
+metadata:
+  labels:
+    blueprints.goauthentik.io/description: |
+      "Recovery flow with email sending"
+  name: Flows - Recovery Password/Mail
+context:
+  DENIED_ACTION: message_continue
+  RECOVERY_BACKGROUND: https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwpcdn.web.wsu.edu%2Fnews%2Fuploads%2Fsites%2F2797%2F2023%2F01%2Fmy-password-123456.jpg&f=1&nofb=1&ipt=0e8b3bd0baa363d939d195598bc1134784dc9c2700aa50c61fa5ebadbd717319
+  RECOVERY_LAYOUT: stacked
+  RECOVERY_SLUG: recovery-foo-cloud
+  RECOVERY_TITLE: Recover your fooCloud password
+  STATE: present
+entries:
+  - model: authentik_stages_email.emailstage
+    id: custom-recovery-email
+    identifiers:
+      name: custom-recovery-email
+    state: !Context STATE
+    attrs:
+      use_global_settings: true
+      token_expiry: minutes=30
+      subject: "Password Recovery"
+      activate_user_on_success: true
+      template: email/password_reset.html
+  - model: authentik_flows.flow
+    id: flow
+    identifiers:
+      slug: !Context RECOVERY_SLUG
+    state: !Context STATE
+    attrs:
+      compatibility_mode: true
+      authentication: require_unauthenticated
+      background: !Context RECOVERY_BACKGROUND
+      denied_action: !Context DENIED_ACTION
+      designation: recovery
+      layout: !Context RECOVERY_LAYOUT
+      name: !Context RECOVERY_TITLE
+      title: !Context RECOVERY_TITLE
+
+  - model: authentik_stages_identification.identificationstage
+    identifiers:
+      name: recovery-authentication-identification
+    id: recovery-authentication-identification
+    attrs:
+      user_fields:
+        - email
+        - username
+      pretend_user_exists: true
+      case_insensitive_matching: true
+      show_matched_user: true
+  - model: authentik_flows.flowstagebinding
+    id: flow-binding-identification
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf recovery-authentication-identification
+      order: 10
+    attrs:
+      evaluate_on_plan: true
+      re_evaluate_policies: true
+      policy_engine_mode: any
+      invalid_response_action: retry
+  - model: authentik_flows.flowstagebinding
+    id: flow-binding-email
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf custom-recovery-email
+      order: 20
+    attrs:
+      evaluate_on_plan: true
+      re_evaluate_policies: true
+      policy_engine_mode: any
+      invalid_response_action: retry
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage:
+        !Find [
+          authentik_stages_prompt.promptstage,
+          [name, default-password-change-prompt],
+        ]
+      order: 30
+    attrs:
+      evaluate_on_plan: true
+      re_evaluate_policies: false
+      policy_engine_mode: any
+      invalid_response_action: retry
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage:
+        !Find [
+          authentik_stages_user_write.userwritestage,
+          [name, default-recovery-user-write],
+        ]
+      order: 40
+    attrs:
+      evaluate_on_plan: true
+      re_evaluate_policies: false
+      policy_engine_mode: any
+      invalid_response_action: retry
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage:
+        !Find [
+          authentik_stages_user_login.userloginstage,
+          [name, default-recovery-user-login],
+        ]
+      order: 100
+    attrs:
+      evaluate_on_plan: true
+      re_evaluate_policies: false
+      policy_engine_mode: any
+      invalid_response_action: retry
+  - model: authentik_policies.policybinding
+    identifiers:
+      policy:
+        !Find [
+          authentik_policies_expression.expressionpolicy,
+          [name, default-recovery-skip-if-restored],
+        ]
+      target: !KeyOf flow-binding-email
+      order: 0
+    attrs:
+      negate: false
+      enabled: true
+      timeout: 30

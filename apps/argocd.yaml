@@ -1,0 +1,102 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+---
+version: 1
+metadata:
+  name: Apps - ArgoCD
+  labels:
+    blueprints.goauthentik.io/description: "Apps - definition oidc/provider for ArgoCD"
+context:
+  STATE: present
+entries:
+  - id: provider
+    model: authentik_providers_oauth2.oauth2provider
+    identifiers:
+      name: k8s/home/infra/argocd
+    state: !Context STATE
+    attrs:
+      authorization_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, "default-provider-authorization-implicit-consent"],
+        ]
+      signing_key:
+        !Find [
+          authentik_crypto.certificatekeypair,
+          [name, "authentik Self-signed Certificate"],
+        ]
+      invalidation_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, "default-provider-invalidation-flow"],
+        ]
+
+      client_type: public
+      redirect_uris:
+        - url: https://argocd.foo.cloud/auth/callback
+          matching_mode: strict
+        - url: http://localhost:8085/auth/callback
+          matching_mode: strict
+
+      access_code_validity: minutes=1
+      access_token_validity: hours=1
+      refresh_token_validity: days=30
+
+      sub_mode: hashed_user_id
+      property_mappings:
+        - !Find [
+            authentik_core.propertymapping,
+            [name, "authentik default OAuth Mapping: OpenID 'openid'"],
+          ]
+        - !Find [
+            authentik_core.propertymapping,
+            [name, "authentik default OAuth Mapping: OpenID 'profile'"],
+          ]
+        - !Find [
+            authentik_core.propertymapping,
+            [name, "authentik default OAuth Mapping: OpenID 'email'"],
+          ]
+
+  - id: application
+    model: authentik_core.application
+    identifiers:
+      slug: argocd
+    state: !Context STATE
+    attrs:
+      name: ArgoCD
+      group: Infrastructure
+      meta_description: GitOps CD
+      open_in_new_tab: true
+      icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp/argo-cd.webp
+      provider: !KeyOf provider
+      policy_engine_mode: any
+
+  - identifiers:
+      name: argocd_admin
+    model: authentik_core.group
+    state: !Context STATE
+    id: admin
+    attrs:
+      is_superuser: false
+
+  - identifiers:
+      name: argocd_viewer
+    model: authentik_core.group
+    id: viewer
+    state: !Context STATE
+    attrs:
+      is_superuser: false
+
+  - model: authentik_policies.policybinding
+    state: !Context STATE
+    identifiers:
+      target: !KeyOf application
+      group: !KeyOf admin
+    attrs:
+      order: 1
+  - model: authentik_policies.policybinding
+    state: !Context STATE
+    identifiers:
+      target: !KeyOf application
+      group: !KeyOf viewer
+    attrs:
+      order: 2

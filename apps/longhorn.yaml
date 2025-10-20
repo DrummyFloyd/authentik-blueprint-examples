@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+---
+version: 1
+metadata:
+  name: Apps - Longhorn
+context:
+  STATE: present
+entries:
+  - id: provider
+    model: authentik_providers_proxy.proxyprovider
+    identifiers:
+      name: k8s/home/storage/longhorn
+    state: !Context STATE
+    attrs:
+      authorization_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, "default-provider-authorization-implicit-consent"],
+        ]
+      invalidation_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, "default-provider-invalidation-flow"],
+        ]
+
+      mode: proxy
+      internal_host: http://longhorn-frontend.longhorn-system.svc.cluster.local
+      external_host: https://longhorn.internal.foo.cloud
+
+      access_token_validity: hours=24
+
+      # unauthenticated_paths: |
+      # /health/
+
+  - id: application
+    model: authentik_core.application
+    identifiers:
+      slug: longhorn
+    state: !Context STATE
+    attrs:
+      name: Longhorn
+      group: Infrastructure
+      meta_description: Storage hyperconvergence
+      icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp/longhorn.webp
+      provider: !KeyOf provider
+      policy_engine_mode: any
+      open_in_new_tab: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf application
+      group: !Find [authentik_core.group, [name, "internal_admin"]]
+    state: !Context STATE
+    attrs:
+      order: 1

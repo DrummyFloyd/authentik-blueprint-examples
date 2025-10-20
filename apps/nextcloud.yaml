@@ -1,0 +1,119 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+---
+version: 1
+metadata:
+  name: Apps - Nextcloud
+  labels:
+    blueprints.goauthentik.io/description: "Apps - definition oidc/provider for Nextcloud"
+context:
+  STATE: present
+entries:
+  - model: authentik_providers_oauth2.scopemapping
+    id: scopemapping
+    state: !Context STATE
+    identifiers:
+      scope_name: nextcloud
+    attrs:
+      name: "scope OIDC  Mapping: OpenID 'nextcloud'"
+      expression: |
+        NEXTCLOUD_ADMIN="nextcloud_admin"
+        # Get all nextcloud groups using case-insensitive regex
+        groups = [group.name for group in request.user.ak_groups.filter(name__iregex=r"(?i)nextcloud")]
+
+        # allow only Nextcloud ADmins to be "admins"
+        if NEXTCLOUD_ADMIN in groups and "admins" not in groups:
+          groups.append("admin")
+          groups.remove(NEXTCLOUD_ADMIN)
+
+        return {
+            "name": request.user.name,
+            "given_name": request.user.name,
+            "preferred_username": request.user.username,
+            "nickname": request.user.username,
+            "groups": groups,
+            "quota": request.user.group_attributes().get("nextcloud_quota", None),
+            "user_id": request.user.attributes.get("nextcloud_user_id", str(request.user.username)),
+        }
+  - id: provider
+    model: authentik_providers_oauth2.oauth2provider
+    identifiers:
+      name: k8s/home/apps/docs-productivity/nextcloud
+    state: !Context STATE
+    attrs:
+      authorization_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, "default-provider-authorization-implicit-consent"],
+        ]
+      signing_key:
+        !Find [
+          authentik_crypto.certificatekeypair,
+          [name, "authentik Self-signed Certificate"],
+        ]
+      invalidation_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, "default-provider-invalidation-flow"],
+        ]
+
+      client_type: confidential
+      redirect_uris:
+        - url: https://nextcloud.foo.cloud/apps/user_oidc/code
+          matching_mode: strict
+
+      access_code_validity: minutes=1
+      access_token_validity: hours=1
+      refresh_token_validity: days=30
+
+      sub_mode: user_uuid
+      property_mappings:
+        - !Find [
+            authentik_core.propertymapping,
+            [name, "authentik default OAuth Mapping: OpenID 'email'"],
+          ]
+        - !KeyOf scopemapping
+
+  - id: application
+    model: authentik_core.application
+    identifiers:
+      slug: nextcloud
+    state: !Context STATE
+    attrs:
+      name: Nextcloud
+      group: Documents & Productivity
+      meta_description: Open-source cloud storage and collaboration platform for file sharing, syncing, and teamwork—self-hosted for complete data control.
+      open_in_new_tab: true
+      icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp/nextcloud.webp
+      provider: !KeyOf provider
+      policy_engine_mode: any
+
+  - identifiers:
+      name: nextcloud_admin
+    model: authentik_core.group
+    state: !Context STATE
+    id: admin
+    attrs:
+      is_superuser: false
+
+  - identifiers:
+      name: nextcloud_user
+    model: authentik_core.group
+    id: user
+    state: !Context STATE
+    attrs:
+      is_superuser: false
+
+  - model: authentik_policies.policybinding
+    state: !Context STATE
+    identifiers:
+      target: !KeyOf application
+      group: !KeyOf admin
+    attrs:
+      order: 1
+  - model: authentik_policies.policybinding
+    state: !Context STATE
+    identifiers:
+      target: !KeyOf application
+      group: !KeyOf user
+    attrs:
+      order: 2

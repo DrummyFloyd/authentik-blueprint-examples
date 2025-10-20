@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+---
+version: 1
+metadata:
+  name: Users
+  labels:
+    blueprints.goauthentik.io/description: "Users - used for needed user on bootstrap"
+context:
+  STATE: present
+entries:
+  - model: authentik_core.user
+    identifiers:
+      username: drummyfloyd
+    state: !Context STATE
+    attrs:
+      name: Foo Bar
+      email: foo.bar@gmail.com
+      groups:
+        - !Find [authentik_core.group, [name, "authentik Admins"]]
+        - !Find [authentik_core.group, [name, "argocd_admin"]]
+        - !Find [authentik_core.group, [name, "grafana_admin"]]
+        - !Find [authentik_core.group, [name, "internal_admin"]]
+        - !Find [authentik_core.group, [name, "media_admin"]]
+        - !Find [authentik_core.group, [name, "media_viewer"]] # must be also user to be allowed
+        - !Find [authentik_core.group, [name, "romm_admin"]]
+        - !Find [authentik_core.group, [name, "paperless_admin"]]
+        - !Find [authentik_core.group, [name, "nextcloud_admin"]]
+      path: users
+      attributes:
+        settings:
+          locale: en
+  - model: authentik_core.user
+    identifiers:
+      name: ldapservice
+    attrs:
+      username: ldapservice
+      path: goauthentik.io/service-accounts
+      type: service_account
+      attributes:
+        goauthentik.io/user/token-expires: false

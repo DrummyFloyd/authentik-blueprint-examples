@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+---
+version: 1
+metadata:
+  name: Apps - Jellyseerr
+  labels:
+    blueprints.goauthentik.io/description: "Apps - definition oidc/provider for Jellyseerr"
+context:
+  APP_STATE: present
+  LDAP_STATE: present
+  OIDC_STATE: absent
+entries:
+  app:
+    - id: application
+      model: authentik_core.application
+      identifiers:
+        slug: jellyseerr
+      state: !Context APP_STATE
+      attrs:
+        name: Jellyseerr
+        group: Media
+        meta_description: Media request for jellyfin user/pwd same as jellyfin
+        meta_launch_url: https://jellyseerr.foo.cloud
+        open_in_new_tab: true
+        icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp/jellyseerr.webp
+        # provider: !KeyOf ldap
+        policy_engine_mode: any
+
+    - model: authentik_policies.policybinding
+      state: !Context APP_STATE
+      identifiers:
+        target: !KeyOf application
+        user: !Find [authentik_core.user, [name, ldapservice]]
+      attrs:
+        order: 0
+    - model: authentik_policies.policybinding
+      state: !Context APP_STATE
+      identifiers:
+        target: !KeyOf application
+        group: !Find [authentik_core.group, [name, media_admin]]
+      attrs:
+        order: 1
+    - model: authentik_policies.policybinding
+      state: !Context APP_STATE
+      identifiers:
+        target: !KeyOf application
+        group: !Find [authentik_core.group, [name, media_viewer]]
+      attrs:
+        order: 2

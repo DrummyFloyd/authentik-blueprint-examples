@@ -1,0 +1,100 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+---
+version: 1
+metadata:
+  name: Apps - Paperless ngx
+  labels:
+    blueprints.goauthentik.io/description: "Apps - definition oidc/provider for Paperless ngx"
+context:
+  STATE: present
+entries:
+  - id: provider
+    model: authentik_providers_oauth2.oauth2provider
+    identifiers:
+      name: k8s/home/apps/docs-productivity/paperless
+    state: !Context STATE
+    attrs:
+      authorization_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, "default-provider-authorization-implicit-consent"],
+        ]
+      signing_key:
+        !Find [
+          authentik_crypto.certificatekeypair,
+          [name, "authentik Self-signed Certificate"],
+        ]
+      invalidation_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, "default-provider-invalidation-flow"],
+        ]
+
+      client_type: public
+      redirect_uris:
+        - url: https://paperless.foo.cloud/accounts/oidc/authentik/login/callback/
+          matching_mode: strict
+
+      access_code_validity: minutes=1
+      access_token_validity: hours=1
+      refresh_token_validity: days=30
+
+      sub_mode: hashed_user_id
+      property_mappings:
+        - !Find [
+            authentik_core.propertymapping,
+            [name, "authentik default OAuth Mapping: OpenID 'openid'"],
+          ]
+        - !Find [
+            authentik_core.propertymapping,
+            [name, "authentik default OAuth Mapping: OpenID 'profile'"],
+          ]
+        - !Find [
+            authentik_core.propertymapping,
+            [name, "authentik default OAuth Mapping: OpenID 'email'"],
+          ]
+
+  - id: application
+    model: authentik_core.application
+    identifiers:
+      slug: paperless
+    state: !Context STATE
+    attrs:
+      name: Paperless
+      group: Documents & Productivity
+      meta_description: Document managements with NN
+      open_in_new_tab: true
+      icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp/paperless-ng.webp
+      provider: !KeyOf provider
+      policy_engine_mode: any
+
+  - identifiers:
+      name: paperless_admin
+    model: authentik_core.group
+    state: !Context STATE
+    id: admin
+    attrs:
+      is_superuser: false
+
+  - identifiers:
+      name: paperless_user
+    model: authentik_core.group
+    id: user
+    state: !Context STATE
+    attrs:
+      is_superuser: false
+
+  - model: authentik_policies.policybinding
+    state: !Context STATE
+    identifiers:
+      target: !KeyOf application
+      group: !KeyOf admin
+    attrs:
+      order: 1
+  - model: authentik_policies.policybinding
+    state: !Context STATE
+    identifiers:
+      target: !KeyOf application
+      group: !KeyOf user
+    attrs:
+      order: 2

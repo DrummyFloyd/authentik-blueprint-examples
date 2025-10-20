@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+---
+version: 1
+metadata:
+  name: Apps - Sparkyfitness
+  labels:
+    blueprints.goauthentik.io/description: "Apps - definition oidc/provider for Sparkyfitness"
+context:
+  STATE: absent
+entries:
+  - id: provider
+    model: authentik_providers_oauth2.oauth2provider
+    identifiers:
+      name: k8s/home/apps/sparkyfitness
+    state: !Context STATE
+    attrs:
+      authorization_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, "default-provider-authorization-implicit-consent"],
+        ]
+      signing_key:
+        !Find [
+          authentik_crypto.certificatekeypair,
+          [name, "authentik Self-signed Certificate"],
+        ]
+      invalidation_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, "default-provider-invalidation-flow"],
+        ]
+
+      client_type: confidential
+      redirect_uris:
+        - url: https://sparkyfitness.foo.cloud/oidc-callback
+          matching_mode: strict
+
+      access_code_validity: minutes=1
+      access_token_validity: hours=1
+      refresh_token_validity: days=30
+
+      sub_mode: hashed_user_id
+      property_mappings:
+        - !Find [
+            authentik_core.propertymapping,
+            [name, "authentik default OAuth Mapping: OpenID 'openid'"],
+          ]
+        - !Find [
+            authentik_core.propertymapping,
+            [name, "authentik default OAuth Mapping: OpenID 'profile'"],
+          ]
+        - !Find [
+            authentik_core.propertymapping,
+            [name, "authentik default OAuth Mapping: OpenID 'email'"],
+          ]
+
+  - id: application
+    model: authentik_core.application
+    identifiers:
+      slug: sparkyfitness
+    state: !Context STATE
+    attrs:
+      name: SparkyFitness
+      open_in_new_tab: true
+      group: Health
+      meta_description: Built for Families. Powered by AI. Track food, fitness, water, and health — together.
+      icon: https://raw.githubusercontent.com/CodeWithCJ/SparkyFitness/refs/heads/main/public/images/SparkyFitness.png
+      provider: !KeyOf provider
+      policy_engine_mode: any

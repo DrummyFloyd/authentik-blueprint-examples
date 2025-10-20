@@ -1,0 +1,116 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+---
+version: 1
+metadata:
+  name: Apps - Jellyfin
+  labels:
+    blueprints.goauthentik.io/description: "Apps - definition oidc/provider for Jellyfin with sso/ldap plugin"
+context:
+  APP_STATE: present
+  LDAP_STATE: present
+  OIDC_STATE: absent
+entries:
+  oidc:
+    - id: oidc
+      model: authentik_providers_oauth2.oauth2provider
+      identifiers:
+        name: k8s/home/apps/media/jellyfin
+      state: !Context OIDC_STATE
+      attrs:
+        authorization_flow:
+          !Find [
+            authentik_flows.flow,
+            [slug, "default-provider-authorization-implicit-consent"],
+          ]
+        signing_key:
+          !Find [
+            authentik_crypto.certificatekeypair,
+            [name, "authentik Self-signed Certificate"],
+          ]
+        invalidation_flow:
+          !Find [
+            authentik_flows.flow,
+            [slug, "default-provider-invalidation-flow"],
+          ]
+
+        client_type: confidential
+        redirect_uris:
+          - url: https://jellyfin.foo.cloud/sso/OID/redirect/Authentik
+            matching_mode: strict
+
+        access_code_validity: minutes=1
+        access_token_validity: hours=1
+        refresh_token_validity: days=30
+
+        sub_mode: hashed_user_id
+        property_mappings:
+          - !Find [
+              authentik_core.propertymapping,
+              [name, "authentik default OAuth Mapping: OpenID 'openid'"],
+            ]
+          - !Find [
+              authentik_core.propertymapping,
+              [name, "authentik default OAuth Mapping: OpenID 'profile'"],
+            ]
+          - !Find [
+              authentik_core.propertymapping,
+              [name, "authentik default OAuth Mapping: OpenID 'email'"],
+            ]
+  ldap:
+    - id: ldap
+      model: authentik_providers_ldap.ldapprovider
+      state: !Context LDAP_STATE
+      identifiers:
+        name: k8s/home/apps/media/jellyfin-ldap
+      attrs:
+        mfa_support: false
+        bind_mode: cached
+        search_mode: cached
+        base_dn: OU=jellyfin,DC=ldap,DC=foo,DC=cloud
+        authorization_flow:
+          !Find [
+            authentik_flows.flow,
+            [slug, "foo-ldap-default-authentication"],
+          ]
+        invalidation_flow:
+          !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+      permissions:
+        - permission: search_full_directory
+          user: !Find [authentik_core.user, [name, ldapservice]]
+  app:
+    - id: application
+      model: authentik_core.application
+      identifiers:
+        slug: jellyfin
+      state: !Context APP_STATE
+      attrs:
+        name: Jellyfin
+        group: Media
+        meta_description: Netflix like but almost free
+        meta_launch_url: https://jellyfin.foo.cloud
+        open_in_new_tab: true
+        icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp/jellyfin.webp
+        provider: !KeyOf ldap
+        policy_engine_mode: any
+
+    - model: authentik_policies.policybinding
+      state: !Context APP_STATE
+      identifiers:
+        target: !KeyOf application
+        user: !Find [authentik_core.user, [name, ldapservice]]
+      attrs:
+        order: 0
+    - model: authentik_policies.policybinding
+      state: !Context APP_STATE
+      identifiers:
+        target: !KeyOf application
+        group: !Find [authentik_core.group, [name, media_admin]]
+      attrs:
+        order: 1
+    - model: authentik_policies.policybinding
+      state: !Context APP_STATE
+      identifiers:
+        target: !KeyOf application
+        group: !Find [authentik_core.group, [name, media_viewer]]
+      attrs:
+        order: 2

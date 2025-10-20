@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+---
+version: 1
+metadata:
+  name: Notifications - Discord
+  labels:
+    blueprints.goauthentik.io/description: "Notifications - Alert on Discord"
+context:
+  STATE: present
+entries:
+  - model: authentik_events.notificationtransport
+    id: transport
+    identifiers:
+      name: discord/home-lab
+    state: !Context STATE
+    attrs:
+      mode: webhook_slack
+      webhook_url: !Env AK_NOTIF_DISCORD_HOME_LAB
+      send_once: true
+
+  - id: rule
+    model: authentik_events.notificationrule
+    identifiers:
+      name: discord-notify-exception-configuration-error
+    state: !Context STATE
+    attrs:
+      transports:
+        - !KeyOf transport
+      severity: alert
+      destination_group:
+        !Find [authentik_core.group, [name, "authentik Admins"]]
+
+  - model: authentik_policies.policybinding
+    state: !Context STATE
+    identifiers:
+      order: 0
+      policy:
+        !Find [
+          authentik_policies.policy,
+          [name, "default-match-configuration-error"],
+        ]
+      target: !KeyOf rule
+
+  - model: authentik_policies.policybinding
+    state: !Context STATE
+    identifiers:
+      order: 1
+      policy:
+        !Find [
+          authentik_policies.policy,
+          [name, "default-match-policy-exception"],
+        ]
+      target: !KeyOf rule
+
+  - model: authentik_policies.policybinding
+    state: !Context STATE
+    identifiers:
+      order: 2
+      policy:
+        !Find [
+          authentik_policies.policy,
+          [name, "default-match-property-mapping-exception"],
+        ]
+      target: !KeyOf rule
